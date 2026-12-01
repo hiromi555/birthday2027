@@ -4,6 +4,7 @@
 const BGM_URL = `${import.meta.env.BASE_URL}birthday.mp3`
 const BGM_VOLUME = 0.6
 const SFX_VOLUME = 0.5
+const SWISH_VOLUME = 1.6   // シュッは雑音をしぼるぶん小さく聞こえるので大きめに
 
 let ctx = null      // Web Audio の本体（最初のタップで作る）
 let master = null   // 全体の音量（ミュートはここを0にする）
@@ -73,7 +74,7 @@ let noiseBuf = null
 export function playSwish() {
   if (!ctx) return
   const now = ctx.currentTime
-  const dur = 0.35
+  const dur = 0.4
   if (!noiseBuf) {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate)
     const d = noiseBuf.getChannelData(0)
@@ -83,15 +84,23 @@ export function playSwish() {
   src.buffer = noiseBuf
   const bp = ctx.createBiquadFilter()
   bp.type = 'bandpass'
-  bp.Q.value = 1.2
-  bp.frequency.setValueAtTime(600, now)
+  bp.Q.value = 0.8
+  bp.frequency.setValueAtTime(800, now)
   bp.frequency.exponentialRampToValueAtTime(3500, now + dur)
   const g = ctx.createGain()
   g.gain.setValueAtTime(0.0001, now)
-  g.gain.exponentialRampToValueAtTime(SFX_VOLUME, now + 0.06)
+  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME, now + 0.08)
   g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
   src.connect(bp).connect(g).connect(master)
   src.start(now)
+
+  // シュッの間だけ、BGM を少し下げて聞こえやすくする
+  if (bgm && !bgm.paused) {
+    bgmGain.gain.cancelScheduledValues(now)
+    bgmGain.gain.setValueAtTime(bgmGain.gain.value, now)
+    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.5, now + 0.05)
+    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME, now + dur + 0.2)
+  }
 }
 
 // ミュートの切り替え（BGM も効果音もまとめて）
