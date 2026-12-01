@@ -11,6 +11,7 @@ let master = null   // 全体の音量（ミュートはここを0にする）
 let bgmGain = null  // BGM だけの音量（フェード用）
 let bgm = null      // <audio>
 let muted = false
+let bgmOn = false   // BGM が鳴っている（フェードアウト中は false）
 
 // 最初のタップで準備する（ブラウザは、タップの前に音を出させてくれないため）
 function setup() {
@@ -37,6 +38,7 @@ export function startMusic() {
   bgmGain.gain.cancelScheduledValues(now)
   bgmGain.gain.setValueAtTime(0, now)
   bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME, now + 0.8)
+  bgmOn = true
   bgm.currentTime = 0
   bgm.play().catch(() => {})   // ファイルがなくても止まらないように
 }
@@ -44,6 +46,7 @@ export function startMusic() {
 // BGM ストップ（すーっと小さくしてから止める）
 export function stopMusic() {
   if (!ctx) return
+  bgmOn = false
   const now = ctx.currentTime
   bgmGain.gain.cancelScheduledValues(now)
   bgmGain.gain.setValueAtTime(bgmGain.gain.value, now)
@@ -69,16 +72,15 @@ export function playPon() {
   osc.stop(now + 0.2)
 }
 
-// ページめくりの音：ボタンを押してから開き終わるまで、紙がサラサラ…と鳴り続ける
-//   lead  ：本が引いていく時間（紙に手をかけて、こすれる小さな音）
-//   flip  ：紙がめくれる時間（いちばん大きい「シュッ」）
-//   tail  ：ページにズームしていく時間（すーっと消えていく）
-// 時間は main.js のアニメーションの長さに合わせる
+// ページめくりの音：紙がめくれている間だけ鳴る
+//   flip：紙がめくれる時間（秒）。真ん中でいちばん大きい「シュッ」
+//   tail：めくり終わってから、すーっと消えるまでの時間（秒）
+// 時間は main.js のめくるアニメーションの長さに合わせる
 let noiseBuf = null
-export function playPageTurn({ lead = 0.9, flip = 0.8, tail = 0.6 } = {}) {
+export function playPageTurn({ flip = 0.8, tail = 0.4 } = {}) {
   if (!ctx) return
   const now = ctx.currentTime
-  const dur = lead + flip + tail
+  const dur = flip + tail
   if (!noiseBuf || noiseBuf.duration < dur) {
     noiseBuf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate)
     const d = noiseBuf.getChannelData(0)
@@ -87,41 +89,36 @@ export function playPageTurn({ lead = 0.9, flip = 0.8, tail = 0.6 } = {}) {
   const src = ctx.createBufferSource()
   src.buffer = noiseBuf
 
-  // 紙っぽい音の高さ：こすれる間は低め → めくれる瞬間に高く → また落ち着く
+  // 紙っぽい音の高さ：めくれるにつれて高く → また落ち着く
   const bp = ctx.createBiquadFilter()
   bp.type = 'bandpass'
   bp.Q.value = 0.8
-  bp.frequency.setValueAtTime(1200, now)
-  bp.frequency.linearRampToValueAtTime(1600, now + lead)
-  bp.frequency.exponentialRampToValueAtTime(4000, now + lead + flip * 0.6)
+  bp.frequency.setValueAtTime(1400, now)
+  bp.frequency.exponentialRampToValueAtTime(4000, now + flip * 0.6)
   bp.frequency.exponentialRampToValueAtTime(1500, now + dur)
 
-  // 音量：小さくサラサラ → めくる瞬間に大きく → すーっと消える
+  // 音量：サラサラ始まって → 真ん中で大きく → すーっと消える
   const g = ctx.createGain()
-  const t1 = now + lead
-  const peak = t1 + flip * 0.5
+  const peak = now + flip * 0.5
   g.gain.setValueAtTime(0.0001, now)
-  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME * 0.25, now + 0.1)
-  g.gain.linearRampToValueAtTime(SWISH_VOLUME * 0.3, t1)
+  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME * 0.3, now + 0.08)
   g.gain.exponentialRampToValueAtTime(SWISH_VOLUME, peak)
-  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME * 0.2, t1 + flip)
+  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME * 0.2, now + flip)
   g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
 
   // ゆらぎ：音量を細かく揺らして、紙がこすれる「サラサラ」感を出す
   const flutter = ctx.createGain()
-  const step = 0.035
-  for (let t = 0; t < dur; t += step) flutter.gain.setValueAtTime(0.55 + Math.random() * 0.45, now + t)
+  for (let t = 0; t < dur; t += 0.035) flutter.gain.setValueAtTime(0.55 + Math.random() * 0.45, now + t)
 
   src.connect(bp).connect(g).connect(flutter).connect(master)
   src.start(now)
   src.stop(now + dur + 0.05)
 
-  // めくっている間だけ、BGM を少し下げて聞こえやすくする
-  if (bgm && !bgm.paused) {
+  // めくっている間だけ、BGM を少し下げて聞こえやすくする（閉じるときのフェードアウト中は何もしない）
+  if (bgmOn) {
     bgmGain.gain.cancelScheduledValues(now)
     bgmGain.gain.setValueAtTime(bgmGain.gain.value, now)
-    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.6, now + 0.15)
-    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.5, t1)
+    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.5, now + 0.1)
     bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME, now + dur + 0.2)
   }
 }
