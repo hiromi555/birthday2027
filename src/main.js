@@ -5,6 +5,7 @@ import { gsap } from 'gsap'
 import { pages } from './pages.js'
 import { effects } from './effects/index.js'
 import { textFx } from './textfx.js'
+import { startMusic, stopMusic, playPon, playSwish, toggleMute } from './sound.js'
 
 const $ = (id) => document.getElementById(id)
 const pageEl = $('page'), counterEl = $('counter'), controls = $('controls')
@@ -211,6 +212,8 @@ function showCover() {
 async function openBook() {
   if (busy || state !== 'closed') return
   busy = true
+  startMusic()  // 表紙のタップで音楽スタート（タップの瞬間でないと音が出せない）
+  playPon()
   bookWrap.classList.remove('closed')
   current = 0
   const first = pages[0].color
@@ -242,6 +245,7 @@ async function openBook() {
 async function closeBook() {
   if (busy || state !== 'open') return
   busy = true
+  stopMusic()
   const color = pages[current].color
 
   controls.classList.remove('visible')
@@ -292,6 +296,7 @@ async function closeBook() {
 async function go(to) {
   if (busy || state !== 'open' || to < 0 || to > last) return
   busy = true
+  playSwish()
   const from = pages[current].color
   const next = pages[to].color
   const forward = to > current
@@ -341,6 +346,15 @@ function goPrev() {
 }
 
 bookWrap.addEventListener('click', openBook)
+
+// ミュートボタン
+const muteBtn = $('mute')
+muteBtn.addEventListener('click', (e) => {
+  e.stopPropagation()
+  const m = toggleMute()
+  muteBtn.textContent = m ? '🔇' : '🔊'
+  muteBtn.setAttribute('aria-label', m ? '音を出す' : '音を消す')
+})
 prevBtn.addEventListener('click', goPrev)
 nextBtn.addEventListener('click', goNext)
 

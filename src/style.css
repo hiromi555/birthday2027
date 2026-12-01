@@ -246,3 +246,41 @@ body {
   padding: 0 16px;
 }
 .sheet.is-cover .leaf-text { display: none; }  /* 表紙のときは出さない */
+
+/* ミュートボタン（右上・いつも手前） */
+.mute {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--pop-black);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--pop-black);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.mute:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--pop-black); }
+
+/* 音楽のクレジット（右下・小さく） */
+.credit {
+  position: fixed;
+  right: 10px;
+  bottom: 6px;
+  z-index: 1000;
+  margin: 0;
+  font-family: "Bangers", sans-serif;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--pop-black);
+  background: #fff;
+  border: 2px solid var(--pop-black);
+  border-radius: 999px;
+  padding: 1px 8px;
+  pointer-events: none;
+}
