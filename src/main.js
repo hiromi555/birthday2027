@@ -229,6 +229,7 @@ async function openBook() {
     [{ transform: closed() }, { transform: rest() }],
     { duration: 1200, easing: 'ease-in-out', fill: 'forwards' }
   )
+  playPageTurn({ flip: 1.2 })  // 表紙がめくれる音
   const flip = flipSheet(true, 1200, first, pages[0].text)
 
   // ③ 開き終わる少し前からズームアップ
@@ -267,6 +268,7 @@ async function closeBook() {
   prepareSheet(false)
   leftEl.style.visibility = 'hidden'
 
+  playPageTurn({ flip: 1.2 })  // 表紙が閉じる音
   const move = moveBook(rest(), closed(), 1200)
   const flip = sheet.animate(
     [
@@ -296,8 +298,6 @@ async function closeBook() {
 async function go(to) {
   if (busy || state !== 'open' || to < 0 || to > last) return
   busy = true
-  // めくり音：本が引く(0.9秒)→紙がめくれる(0.8秒)→ページにズーム(残り約0.6秒)
-  playPageTurn({ lead: 0.9, flip: 0.8, tail: 0.6 })
   const from = pages[current].color
   const next = pages[to].color
   const forward = to > current
@@ -325,6 +325,7 @@ async function go(to) {
   prepareSheet(forward)
   await zoomOut()
 
+  playPageTurn({ flip: 0.8 })  // 紙がめくれている間だけ鳴らす
   const flip = flipSheet(forward, 800, next, pages[to].text)
   await sleep(500)
   current = to
