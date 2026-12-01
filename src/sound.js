@@ -69,36 +69,59 @@ export function playPon() {
   osc.stop(now + 0.2)
 }
 
-// 「シュッ」：ザーッという雑音を、帯域をしぼって、高いほうへ動かす
+// ページめくりの音：ボタンを押してから開き終わるまで、紙がサラサラ…と鳴り続ける
+//   lead  ：本が引いていく時間（紙に手をかけて、こすれる小さな音）
+//   flip  ：紙がめくれる時間（いちばん大きい「シュッ」）
+//   tail  ：ページにズームしていく時間（すーっと消えていく）
+// 時間は main.js のアニメーションの長さに合わせる
 let noiseBuf = null
-export function playSwish() {
+export function playPageTurn({ lead = 0.9, flip = 0.8, tail = 0.6 } = {}) {
   if (!ctx) return
   const now = ctx.currentTime
-  const dur = 0.4
-  if (!noiseBuf) {
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate)
+  const dur = lead + flip + tail
+  if (!noiseBuf || noiseBuf.duration < dur) {
+    noiseBuf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate)
     const d = noiseBuf.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
   const src = ctx.createBufferSource()
   src.buffer = noiseBuf
+
+  // 紙っぽい音の高さ：こすれる間は低め → めくれる瞬間に高く → また落ち着く
   const bp = ctx.createBiquadFilter()
   bp.type = 'bandpass'
   bp.Q.value = 0.8
-  bp.frequency.setValueAtTime(800, now)
-  bp.frequency.exponentialRampToValueAtTime(3500, now + dur)
-  const g = ctx.createGain()
-  g.gain.setValueAtTime(0.0001, now)
-  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME, now + 0.08)
-  g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
-  src.connect(bp).connect(g).connect(master)
-  src.start(now)
+  bp.frequency.setValueAtTime(1200, now)
+  bp.frequency.linearRampToValueAtTime(1600, now + lead)
+  bp.frequency.exponentialRampToValueAtTime(4000, now + lead + flip * 0.6)
+  bp.frequency.exponentialRampToValueAtTime(1500, now + dur)
 
-  // シュッの間だけ、BGM を少し下げて聞こえやすくする
+  // 音量：小さくサラサラ → めくる瞬間に大きく → すーっと消える
+  const g = ctx.createGain()
+  const t1 = now + lead
+  const peak = t1 + flip * 0.5
+  g.gain.setValueAtTime(0.0001, now)
+  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME * 0.25, now + 0.1)
+  g.gain.linearRampToValueAtTime(SWISH_VOLUME * 0.3, t1)
+  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME, peak)
+  g.gain.exponentialRampToValueAtTime(SWISH_VOLUME * 0.2, t1 + flip)
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+
+  // ゆらぎ：音量を細かく揺らして、紙がこすれる「サラサラ」感を出す
+  const flutter = ctx.createGain()
+  const step = 0.035
+  for (let t = 0; t < dur; t += step) flutter.gain.setValueAtTime(0.55 + Math.random() * 0.45, now + t)
+
+  src.connect(bp).connect(g).connect(flutter).connect(master)
+  src.start(now)
+  src.stop(now + dur + 0.05)
+
+  // めくっている間だけ、BGM を少し下げて聞こえやすくする
   if (bgm && !bgm.paused) {
     bgmGain.gain.cancelScheduledValues(now)
     bgmGain.gain.setValueAtTime(bgmGain.gain.value, now)
-    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.5, now + 0.05)
+    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.6, now + 0.15)
+    bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME * 0.5, t1)
     bgmGain.gain.linearRampToValueAtTime(BGM_VOLUME, now + dur + 0.2)
   }
 }
