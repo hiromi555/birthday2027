@@ -5,7 +5,7 @@ import { gsap } from 'gsap'
 import { pages } from './pages.js'
 import { effects } from './effects/index.js'
 import { textFx } from './textfx.js'
-import { startMusic, stopMusic, playPon, playSwish, toggleMute } from './sound.js'
+import { startMusic, stopMusic, playPon, playPageTurn, toggleMute } from './sound.js'
 
 const $ = (id) => document.getElementById(id)
 const pageEl = $('page'), counterEl = $('counter'), controls = $('controls')
@@ -296,7 +296,8 @@ async function closeBook() {
 async function go(to) {
   if (busy || state !== 'open' || to < 0 || to > last) return
   busy = true
-  playSwish()
+  // めくり音：本が引く(0.9秒)→紙がめくれる(0.8秒)→ページにズーム(残り約0.6秒)
+  playPageTurn({ lead: 0.9, flip: 0.8, tail: 0.6 })
   const from = pages[current].color
   const next = pages[to].color
   const forward = to > current
