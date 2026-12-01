@@ -2,9 +2,9 @@
 // BGM は public/birthday.mp3。効果音はファイルを使わずコードで作る
 
 const BGM_URL = `${import.meta.env.BASE_URL}birthday.mp3`
-const BGM_VOLUME = 0.6
-const SFX_VOLUME = 0.5
-const SWISH_VOLUME = 1.6   // シュッは雑音をしぼるぶん小さく聞こえるので大きめに
+const BGM_VOLUME = 0.7
+const SFX_VOLUME = 1.2
+const SWISH_VOLUME = 1.2   // シュッは雑音をしぼるぶん小さく聞こえるので大きめに
 
 let ctx = null      // Web Audio の本体（最初のタップで作る）
 let master = null   // 全体の音量（ミュートはここを0にする）
